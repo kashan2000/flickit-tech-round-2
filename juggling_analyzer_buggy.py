@@ -39,7 +39,8 @@ class JugglingAnalyzer:
     def __init__(self):
         """Initialize the juggling analyzer with required models"""
         print("Initializing models...")
-        self.yolo_model = YOLO("yolov8n.pt")  # Using nano version for faster processing
+        # BUG 1: Wrong model name - should be "yolov8n.pt"
+        self.yolo_model = YOLO("yolo11n.pt")  
         
         # Initialize MediaPipe Pose
         mp_pose = mp.solutions.pose
@@ -71,7 +72,8 @@ class JugglingAnalyzer:
             for box in boxes:
                 class_id = int(box.cls[0])
                 class_name = self.yolo_model.names[class_id]
-                x1, y1, x2, y2 = map(int, box.xyxy[0].tolist())
+                # BUG 7: Index error - accessing wrong index
+                x1, y1, x2, y2 = map(int, box.xyxy[1].tolist())
                 
                 if class_name == "person":
                     area = (x2 - x1) * (y2 - y1)
@@ -97,7 +99,10 @@ class JugglingAnalyzer:
         
         x1, y1, x2, y2 = person_bbox
         # BUG 3: No validation of bbox coordinates within frame bounds
+        # BUG 8: Potential negative indexing issue
         person_crop = frame[y1:y2, x1:x2]
+        if person_crop.size == 0:  # BUG 9: This check will never work due to numpy behavior
+            return {}
         
         # Convert BGR to RGB for MediaPipe
         rgb_crop = cv2.cvtColor(person_crop, cv2.COLOR_BGR2RGB)
@@ -124,8 +129,10 @@ class JugglingAnalyzer:
                 if idx < len(landmarks):
                     landmark = landmarks[idx]
                     if landmark.visibility > 0.5:  # Only use visible keypoints
+                        # BUG 10: Type error - mixing int and float operations
                         abs_x = int(x1 + landmark.x * crop_w)
                         abs_y = int(y1 + landmark.y * crop_h)
+                        # BUG 11: Potential division by zero if crop_w or crop_h is 0
                         keypoints[name] = (abs_x, abs_y)
         
         return keypoints
@@ -141,8 +148,9 @@ class JugglingAnalyzer:
             ball_center = ((x1 + x2) // 2, (y1 + y2) // 2)
             
             # Calculate distance to player
+            # BUG 12: Index error - person_center might be None
             distance = np.sqrt((ball_center[0] - person_center[0])**2 + 
-                             (ball_center[1] - person_center[1])**2)
+                                 (ball_center[1] - person_center[1])**2)
             
             # Only track balls close to the player (within reasonable juggling range)
             max_distance = frame_width * 0.3  # 30% of frame width
@@ -203,6 +211,7 @@ class JugglingAnalyzer:
         if len(player_positions) > 1:
             x_positions = [pos[0] for pos in player_positions.values()]
             # BUG 4: Potential division by zero - what if std is 0?
+            # BUG 13: Index error - accessing wrong index in pos tuple
             metrics['player_stability'] = 100 - min(100, np.std(x_positions) / 10)
         
         # Body symmetry (simplified - based on shoulder/hip alignment)
@@ -261,6 +270,7 @@ class JugglingAnalyzer:
                 cv2.circle(overlay, point, 3, (0, 0, 255), -1)
         
         # Draw frame counter
+        # BUG 14: Type error - frame_count might be None
         cv2.putText(overlay, f"Frame: {frame_count}", (10, 30), 
                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
         
@@ -279,6 +289,7 @@ class JugglingAnalyzer:
         total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         
         # BUG 5: Missing null check for output directory creation
+        # BUG 16: Runtime error - trying to create directory with invalid path
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
         
         fourcc = cv2.VideoWriter_fourcc(*'mp4v')
@@ -349,6 +360,7 @@ class JugglingAnalyzer:
         print(f"Body symmetry: {metrics['body_symmetry']:.1f}%")
         
         # Save metrics to JSON file
+        # BUG 15: File path error - potential issues with path handling
         metrics_path = output_path.replace('.mp4', '_metrics.json')
         with open(metrics_path, 'w') as f:
             json.dump(metrics, f, indent=2)
