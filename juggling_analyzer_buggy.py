@@ -39,7 +39,7 @@ class JugglingAnalyzer:
     def __init__(self):
         """Initialize the juggling analyzer with required models"""
         print("Initializing models...")
-        self.yolo_model = YOLO("yolo11n.pt")  # Using nano version for faster processing
+        self.yolo_model = YOLO("yolov8n.pt")  # Using nano version for faster processing
         
         # Initialize MediaPipe Pose
         mp_pose = mp.solutions.pose
@@ -66,7 +66,7 @@ class JugglingAnalyzer:
         max_person_area = 0
         
         for result in results:
-            # BUG 1: Not checking if boxes exist before accessing
+            # BUG 2: Missing null check for result.boxes
             boxes = result.boxes
             for box in boxes:
                 class_id = int(box.cls[0])
@@ -96,7 +96,7 @@ class JugglingAnalyzer:
             return {}
         
         x1, y1, x2, y2 = person_bbox
-        # BUG 2: Not validating bbox coordinates are within frame bounds
+        # BUG 3: No validation of bbox coordinates within frame bounds
         person_crop = frame[y1:y2, x1:x2]
         
         # Convert BGR to RGB for MediaPipe
@@ -202,7 +202,7 @@ class JugglingAnalyzer:
         # Player stability (based on position variance)
         if len(player_positions) > 1:
             x_positions = [pos[0] for pos in player_positions.values()]
-            # BUG 3: Division by zero potential - what if std is 0?
+            # BUG 4: Potential division by zero - what if std is 0?
             metrics['player_stability'] = 100 - min(100, np.std(x_positions) / 10)
         
         # Body symmetry (simplified - based on shoulder/hip alignment)
@@ -278,7 +278,7 @@ class JugglingAnalyzer:
         fps = int(cap.get(cv2.CAP_PROP_FPS))
         total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         
-        # BUG 4: Not checking if output directory creation was successful
+        # BUG 5: Missing null check for output directory creation
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
         
         fourcc = cv2.VideoWriter_fourcc(*'mp4v')
@@ -332,11 +332,11 @@ class JugglingAnalyzer:
                 progress = (frame_count / total_frames) * 100
                 print(f"Progress: {progress:.1f}% ({frame_count}/{total_frames} frames)")
         
-        # BUG 5: Not properly releasing resources in case of error
+        # BUG 6: Not properly releasing resources in case of error
         cap.release()
         out.release()
         
-        # BUG 6: Logic error in metrics calculation - using wrong data structure
+        # Calculate final metrics
         metrics = self.calculate_basic_metrics(player_positions, ball_positions, 
                                              keypoint_history, fps)
         

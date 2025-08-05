@@ -29,7 +29,7 @@ class JugglingAnalyzer:
     def __init__(self):
         """Initialize the juggling analyzer with required models"""
         print("Initializing models...")
-        self.yolo_model = YOLO("yolo11n.pt")  # Using nano version for faster processing
+        self.yolo_model = YOLO("yolov8n.pt")  # Using nano version for faster processing
         
         # Initialize MediaPipe Pose
         mp_pose = mp.solutions.pose
@@ -269,7 +269,9 @@ class JugglingAnalyzer:
         total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         
         # Create output directory if it doesn't exist
-        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        output_dir = os.path.dirname(output_path)
+        if output_dir:  # Only create directory if there is a directory path
+            os.makedirs(output_dir, exist_ok=True)
         
         fourcc = cv2.VideoWriter_fourcc(*'mp4v')
         out = cv2.VideoWriter(output_path, fourcc, fps, (frame_width, frame_height))
